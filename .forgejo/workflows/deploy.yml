@@ -1,28 +1,33 @@
-name: GitHub Pages
+name: Deploy to Bunny CDN
+
 on:
-  push:
-    branches:
-      - gh-pages
+  push: { branches: [generated] }
+  workflow_dispatch:
+    inputs:
+      purge-all:
+        description: Purge the whole site from the CDN cache
+        type: boolean
+        default: false
+
 jobs:
   deploy:
     runs-on: act-latest
+    container:
+      image: node:24-bookworm
     steps:
       - uses: actions/checkout@v5
-      - name: Upload files to storage
-        uses: https://github.com/SamKirkland/FTP-Deploy-Action@v4.3.6
+      - name: Sync to Bunny and purge CDN cache
+        uses: https://git.starsep.top/starsep/bunny-s3-sync@v2
         with:
-          protocol: ftp
-          port: 21
-          server: storage.bunnycdn.com
-          server-dir: /
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./
+          s3-endpoint: ${{ secrets.S3_ENDPOINT }}
+          s3-access-key-id: ${{ secrets.S3_ACCESS_KEY_ID }}
+          s3-secret-access-key: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          s3-bucket: ${{ secrets.S3_BUCKET }}
+          bunny-api-key: ${{ secrets.BUNNY_API_KEY }}
+          site-url: ${{ secrets.SITE_URL }}
+          purge-all: ${{ inputs.purge-all || false }}
           exclude: |
             **/.git*
             **/.git*/**
             .forgejo/**
             LICENSE
-      - name: Purge Bunny CDN Cache
-        run: |
-          curl -X POST 'https://api.bunny.net/purge?url=https://osm-wtp.starsep.com' -H "AccessKey: ${{ secrets.BUNNYNET_API_KEY }}"
